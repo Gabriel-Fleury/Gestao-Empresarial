@@ -63,7 +63,6 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
   const [itens, setItens] = useState<Item[]>(origem?.itens.map((i) => ({ ...i })) ?? [])
   // Orçamento usa só o valor da primeira; serviço pode ter duas, cada uma com instalador e comissão
   const [maos, setMaos] = useState<MaoDeObra[]>([{ valor: origem?.maoDeObra ?? 0, instaladorId: '', comissaoPct: 50 }])
-  const instaladores = colaboradores.filter((c) => c.ativo && c.funcoes.includes('instala'))
   const mudarMao = (k: number, m: Partial<MaoDeObra>) => { setMaos((ms) => ms.map((x, j) => (j === k ? { ...x, ...m } : x))); setErro('') }
   const [desconto, setDesconto] = useState(origem?.desconto ?? 0)
   const [pags, setPags] = useState<Pag[]>([{ forma: 'PIX', valor: 0, parcelas: 2, vencimento: '' }])
@@ -94,11 +93,8 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
     if (salvando) return
     if (!cliente.trim()) return setErro('Informe o nome do cliente.')
     if (!itens.length && !mao) return setErro('Adicione pelo menos uma peça ou a mão de obra.')
-    if (tipo === 'servico') {
-      const k = maos.findIndex((m) => !m.instaladorId)
-      if (k >= 0) return setErro(maos.length > 1 ? `Escolha o instalador da mão de obra ${k + 1}.` : 'Escolha o instalador.')
-      if (maos.length > 1 && maos[1].valor <= 0) return setErro('Informe o valor da segunda mão de obra ou remova-a.')
-    }
+    const erroMaos = tipo === 'servico' && erroMaosDeObra(maos)
+    if (erroMaos) return setErro(erroMaos)
     if (desconto > pecas + mao) return setErro('O desconto é maior que o total.')
     if (tipo !== 'orcamento' && pagamentos.some((p) => p.valor <= 0)) return setErro('Confira os valores do pagamento.')
     const prazos = tipo === 'orcamento' ? [] : pagamentos.filter((p) => p.forma === 'A prazo')
@@ -225,34 +221,7 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
       )}
 
       {tipo === 'servico' && (
-        <div className="space-y-2">
-          {maos.map((m, k) => (
-            <div key={k} className="grid items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[10rem_1fr_7rem_auto]">
-              <Campo rotulo={maos.length > 1 ? `Mão de obra ${k + 1} (R$)` : 'Mão de obra (R$)'}>
-                <InputDinheiro vazioSeZero valor={m.valor} aoMudar={(v) => mudarMao(k, { valor: v })} />
-              </Campo>
-              <Campo rotulo="Instalador">
-                <select className={inputCls} value={m.instaladorId} onChange={(e) => mudarMao(k, { instaladorId: e.target.value })}>
-                  <option value="">Escolha…</option>
-                  {instaladores.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nome}{!c.temLogin ? ' (sem login)' : ''}</option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo rotulo="Comissão (%)">
-                <input type="number" min={0} max={100} className={inputCls} value={m.comissaoPct} onChange={(e) => mudarMao(k, { comissaoPct: +e.target.value })} />
-              </Campo>
-              {k > 0 ? (
-                <button type="button" onClick={() => setMaos((ms) => ms.slice(0, 1))} className="mb-1.5 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover segunda mão de obra">✕</button>
-              ) : <span className="hidden sm:block sm:w-6" />}
-            </div>
-          ))}
-          {maos.length < 2 && (
-            <button type="button" className="text-sm font-semibold text-blue-700 hover:underline" onClick={() => setMaos((ms) => [...ms, { valor: 0, instaladorId: '', comissaoPct: 50 }])}>
-              + Segunda mão de obra
-            </button>
-          )}
-        </div>
+        <EditorMaosDeObra maos={maos} setMaos={(v) => { setMaos(v); setErro('') }} />
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -345,6 +314,55 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
         <Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao>
         <Botao onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : `Salvar ${NOME_TIPO[tipo].toLowerCase()}`}</Botao>
       </div>
+    </div>
+  )
+}
+
+/** O que falta preencher nas mãos de obra do serviço */
+export const erroMaosDeObra = (maos: MaoDeObra[]) => {
+  const k = maos.findIndex((m) => !m.instaladorId)
+  if (k >= 0) return maos.length > 1 ? `Escolha o instalador da mão de obra ${k + 1}.` : 'Escolha o instalador.'
+  if (maos.length > 1 && maos[1].valor <= 0) return 'Informe o valor da segunda mão de obra ou remova-a.'
+  return null
+}
+
+/**
+ * Mãos de obra do serviço (até duas), cada uma com instalador e comissão.
+ * `manter`: instaladores já escolhidos que continuam na lista mesmo se desativados (edição).
+ */
+export function EditorMaosDeObra({ maos, setMaos, manter = [] }: { maos: MaoDeObra[]; setMaos: (m: MaoDeObra[]) => void; manter?: string[] }) {
+  const { colaboradores } = useStore()
+  const instaladores = colaboradores.filter((c) => (c.ativo && c.funcoes.includes('instala')) || manter.includes(c.id))
+  const mudarMao = (k: number, m: Partial<MaoDeObra>) => setMaos(maos.map((x, j) => (j === k ? { ...x, ...m } : x)))
+
+  return (
+    <div className="space-y-2">
+      {maos.map((m, k) => (
+        <div key={k} className="grid items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[10rem_1fr_7rem_auto]">
+          <Campo rotulo={maos.length > 1 ? `Mão de obra ${k + 1} (R$)` : 'Mão de obra (R$)'}>
+            <InputDinheiro vazioSeZero valor={m.valor} aoMudar={(v) => mudarMao(k, { valor: v })} />
+          </Campo>
+          <Campo rotulo="Instalador">
+            <select className={inputCls} value={m.instaladorId} onChange={(e) => mudarMao(k, { instaladorId: e.target.value })}>
+              <option value="">Escolha…</option>
+              {instaladores.map((c) => (
+                <option key={c.id} value={c.id}>{c.nome}{!c.temLogin ? ' (sem login)' : ''}</option>
+              ))}
+            </select>
+          </Campo>
+          <Campo rotulo="Comissão (%)">
+            <input type="number" min={0} max={100} className={inputCls} value={m.comissaoPct} onChange={(e) => mudarMao(k, { comissaoPct: +e.target.value })} />
+          </Campo>
+          {k > 0 ? (
+            <button type="button" onClick={() => setMaos(maos.slice(0, 1))} className="mb-1.5 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover segunda mão de obra">✕</button>
+          ) : <span className="hidden sm:block sm:w-6" />}
+        </div>
+      ))}
+      {maos.length < 2 && (
+        <button type="button" className="text-sm font-semibold text-blue-700 hover:underline" onClick={() => setMaos([...maos, { valor: 0, instaladorId: '', comissaoPct: 50 }])}>
+          + Segunda mão de obra
+        </button>
+      )}
     </div>
   )
 }

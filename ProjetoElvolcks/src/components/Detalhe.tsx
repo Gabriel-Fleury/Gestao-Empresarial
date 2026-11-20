@@ -1,10 +1,10 @@
 import { useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { codigo, useStore } from '../store'
-import { FORMAS_CAIXA, type Forma, type Item, type Lancamento, type Pagamento } from '../types'
+import { FORMAS_CAIXA, type Forma, type Item, type Lancamento, type MaoDeObra, type Pagamento } from '../types'
 import { baixarPdf } from '../pdf'
 import { dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, LOJA, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
-import { EditorPecas, NovoLancamento } from './NovoLancamento'
+import { EditorMaosDeObra, EditorPecas, erroMaosDeObra, NovoLancamento } from './NovoLancamento'
 import { Botao, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_TEXTO, Modal, SeloSituacao } from './ui'
 
 export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) {
@@ -14,6 +14,7 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
   const [recebidoCom, setRecebidoCom] = useState<Forma>('PIX')
   const [ed, setEd] = useState(() => ({ cliente: l?.cliente ?? '', telefone: l?.telefone ?? '', veiculo: l?.veiculo ?? '', placa: l?.placa ?? '', km: l?.km ?? 0, descricao: l?.descricao ?? '', desconto: l?.desconto ?? 0, nfEmitida: l?.nfEmitida ?? false, nfNumero: l?.nfNumero ?? '' }))
   const [itensEd, setItensEd] = useState<Item[]>(() => l?.itens.map((i) => ({ ...i })) ?? [])
+  const [maosEd, setMaosEd] = useState<MaoDeObra[]>(() => (l ? maosParaEditar(l) : []))
   const [erroEd, setErroEd] = useState('')
   const [gerando, setGerando] = useState(false)
   const impresso = useRef<HTMLDivElement>(null)
@@ -45,11 +46,21 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
     const itens = itensEd.filter((i) => i.quantidade > 0)
     const mudouPecas = mudancasPecas(l.itens, itens, (id) => produto(id)?.nome ?? '(peça excluída)')
     mudou.push(...mudouPecas)
-    if (!itens.length && !l.maoDeObra) return setErroEd('Deixe pelo menos uma peça (ou a mão de obra).')
-    if (ed.desconto > subtotalPecas({ itens }) + l.maoDeObra) return setErroEd('O desconto é maior que o total.')
+
+    // Mão de obra: no serviço cada uma tem instalador e comissão; no orçamento é só o valor
+    const maoDeObra = somaMaos(maosEd)
+    const erroMaos = l.tipo === 'servico' && erroMaosDeObra(maosEd)
+    if (erroMaos) return setErroEd(erroMaos)
+    const textoMaos = (ms: MaoDeObra[]) => ms.map((m) => `${dinheiro(m.valor)}${l.tipo === 'servico' ? ` (${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'} ${m.comissaoPct}%)` : ''}`).join(' + ')
+    const antesMaos = textoMaos(maosParaEditar(l))
+    const mudouMaos = l.tipo !== 'venda' && antesMaos !== textoMaos(maosEd)
+    if (mudouMaos) mudou.push(`Mão de obra: ${antesMaos} → ${textoMaos(maosEd)}`)
+
+    if (!itens.length && !maoDeObra) return setErroEd('Deixe pelo menos uma peça (ou a mão de obra).')
+    if (ed.desconto > subtotalPecas({ itens }) + maoDeObra) return setErroEd('O desconto é maior que o total.')
 
     // Total mudou numa venda/serviço: o pagamento acompanha para o caixa continuar batendo
-    const total = totalLanc({ itens, maoDeObra: l.maoDeObra, desconto: ed.desconto })
+    const total = totalLanc({ itens, maoDeObra, desconto: ed.desconto })
     let pagamentos: Pagamento[] | undefined
     if (l.tipo !== 'orcamento' && total !== totalLanc(l)) {
       const ajuste = ajustarPagamentos(l.pagamentos, total)
@@ -64,12 +75,16 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
     editar(l.id, {
       ...resto, ...doVeiculo, telefone: ed.telefone || undefined, descricao: ed.descricao.trim() || undefined, nfNumero: ed.nfEmitida ? ed.nfNumero : undefined,
       ...(mudouPecas.length && { itens }), ...(pagamentos && { pagamentos }),
+      ...(mudouMaos && (l.tipo === 'servico'
+        ? { maoDeObra, instaladorId: maosEd[0].instaladorId, comissaoPct: maosEd[0].comissaoPct, maosDeObra: maosEd }
+        : { maoDeObra })),
     }, mudou.join('; '))
     setModo('ver')
   }
 
   const abrirEdicao = () => {
     setItensEd(l.itens.map((i) => ({ ...i })))
+    setMaosEd(maosParaEditar(l))
     setErroEd('')
     setModo('editar')
   }
@@ -118,9 +133,17 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
                 <EditorPecas itens={itensEd} setItens={(v) => { setItensEd(v); setErroEd('') }} avisarEstoque={l.tipo !== 'orcamento'} jaBaixado={l.tipo !== 'orcamento' ? l.itens : []} />
                 <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-xs text-slate-500">{l.tipo !== 'orcamento' && 'Ao salvar, o estoque é corrigido pela diferença e o pagamento acompanha o novo total.'}</span>
-                  <span className="font-semibold">Total: <span className="text-emerald-700 tabular-nums">{dinheiro(totalLanc({ itens: itensEd, maoDeObra: l.maoDeObra, desconto: ed.desconto }))}</span></span>
+                  <span className="font-semibold">Total: <span className="text-emerald-700 tabular-nums">{dinheiro(totalLanc({ itens: itensEd, maoDeObra: somaMaos(maosEd), desconto: ed.desconto }))}</span></span>
                 </div>
               </div>
+              {l.tipo === 'servico' && (
+                <div className="sm:col-span-2">
+                  <EditorMaosDeObra maos={maosEd} setMaos={(v) => { setMaosEd(v); setErroEd('') }} manter={instaladoresDe(l)} />
+                </div>
+              )}
+              {l.tipo === 'orcamento' && (
+                <Campo rotulo="Mão de obra (R$)"><InputDinheiro valor={maosEd[0]?.valor ?? 0} aoMudar={(v) => { setMaosEd([{ valor: v, instaladorId: '', comissaoPct: 0 }]); setErroEd('') }} /></Campo>
+              )}
               {erroEd && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{erroEd}</p>}
               <div className="flex justify-end gap-2 sm:col-span-2">
                 <Botao variante="secundario" onClick={() => setModo('ver')}>Voltar</Botao>
@@ -248,6 +271,12 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
     </>
   )
 }
+
+/** Mãos de obra do lançamento para o formulário de edição (venda não tem) */
+const maosParaEditar = (l: Lancamento): MaoDeObra[] =>
+  l.tipo === 'servico' ? maosDeObra(l).map((m) => ({ ...m })) : l.tipo === 'orcamento' ? [{ valor: l.maoDeObra, instaladorId: '', comissaoPct: 0 }] : []
+
+const somaMaos = (ms: MaoDeObra[]) => +ms.reduce((s, m) => s + m.valor, 0).toFixed(2)
 
 /** O que mudou nas peças, em texto para o histórico */
 function mudancasPecas(antes: Item[], depois: Item[], nome: (id: string) => string) {
