@@ -3,7 +3,7 @@ import { Detalhe } from '../components/Detalhe'
 import { Botao, inputCls, Painel, SeloSituacao, Titulo, Vazio } from '../components/ui'
 import { codigo, useStore } from '../store'
 import type { TipoLanc } from '../types'
-import { chaveDia, chaveMes, dataHora, dinheiro, ehHoje, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, totalLanc } from '../util'
+import { chaveDia, chaveMes, dataHora, dinheiro, ehHoje, instaladoresDe, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, totalLanc } from '../util'
 
 const TITULOS: Record<TipoLanc, string> = { venda: 'Vendas', orcamento: 'Orçamentos', servico: 'Serviços realizados' }
 type Periodo = 'hoje' | '7' | 'mes' | 'tudo'
@@ -106,7 +106,7 @@ export function Lancamentos({ tipo, novoLancamento }: { tipo: TipoLanc; novoLanc
                   <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">{dataHora(l.criadoEm)}</td>
                   <td className="px-3 py-2.5 font-medium">{l.cliente}</td>
                   <td className="px-3 py-2.5 text-slate-600">{l.veiculo || '—'}</td>
-                  {tipo === 'servico' && <td className="px-3 py-2.5">{colaborador(l.instaladorId)?.nome.split(' ')[0]}</td>}
+                  {tipo === 'servico' && <td className="px-3 py-2.5">{instaladoresDe(l).map((c) => colaborador(c)?.nome.split(' ')[0]).join(' e ')}</td>}
                   {tipo === 'servico'
                     ? <td className="px-3 py-2.5 font-mono text-xs text-slate-600">{l.placa || '—'}</td>
                     : <td className="px-3 py-2.5 text-slate-600">{colaborador(l.criadoPor)?.nome.split(' ')[0]}</td>}

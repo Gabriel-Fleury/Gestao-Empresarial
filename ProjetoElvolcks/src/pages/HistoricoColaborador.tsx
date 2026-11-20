@@ -4,7 +4,7 @@ import { Painel, Selo, SeloSituacao, Vazio } from '../components/ui'
 import { codigo, useStore } from '../store'
 import type { Lancamento, TipoLanc } from '../types'
 import { SeletorPeriodo } from '../components/SeletorPeriodo'
-import { comissao, dataHora, dinheiro, noPeriodo, totalLanc } from '../util'
+import { comissao, dataHora, dinheiro, instaladoresDe, noPeriodo, totalLanc } from '../util'
 
 const ABAS: { tipo: TipoLanc; nome: string }[] = [
   { tipo: 'servico', nome: 'Serviços' },
@@ -22,15 +22,15 @@ export function HistoricoColaborador({ id, periodoInicial = 'tudo', aoVoltar }: 
   if (!c) return null
 
   // Serviços: os que ele instalou ou lançou. Vendas e orçamentos: os que ele lançou.
-  const dele = (l: Lancamento) => l.criadoPor === id || (l.tipo === 'servico' && l.instaladorId === id)
+  const dele = (l: Lancamento) => l.criadoPor === id || (l.tipo === 'servico' && instaladoresDe(l).includes(id))
   const doPeriodo = lancamentos.filter((l) => dele(l) && noPeriodo(l.criadoEm, periodo))
   const porTipo = (t: TipoLanc) => doPeriodo.filter((l) => l.tipo === t)
   const lista = porTipo(aba)
   const validos = lista.filter((l) => l.situacao !== 'cancelado')
-  const comissaoTotal = validos.filter((l) => l.instaladorId === id).reduce((s, l) => s + comissao(l), 0)
+  const comissaoTotal = validos.reduce((s, l) => s + comissao(l, id), 0)
 
   const papel = (l: Lancamento) => {
-    const instalou = l.instaladorId === id
+    const instalou = l.tipo === 'servico' && instaladoresDe(l).includes(id)
     const lancou = l.criadoPor === id
     return instalou && lancou ? 'Instalou e lançou' : instalou ? 'Instalou' : 'Lançou'
   }
@@ -93,7 +93,7 @@ export function HistoricoColaborador({ id, periodoInicial = 'tudo', aoVoltar }: 
                   <td className="px-3 py-2.5 text-slate-600">{l.veiculo || '—'}</td>
                   {aba === 'servico' && <td className="px-3 py-2.5 text-slate-600">{papel(l)}</td>}
                   {aba === 'servico' && (
-                    <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums">{l.instaladorId === id && l.situacao !== 'cancelado' ? dinheiro(comissao(l)) : '—'}</td>
+                    <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums">{instaladoresDe(l).includes(id) && l.situacao !== 'cancelado' ? dinheiro(comissao(l, id)) : '—'}</td>
                   )}
                   <td className="px-3 py-2.5"><SeloSituacao l={l} /></td>
                   <td className={`px-4 py-2.5 text-right tabular-nums ${l.situacao === 'cancelado' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>{dinheiro(totalLanc(l))}</td>

@@ -1,4 +1,4 @@
-import type { Lancamento, Produto } from './types'
+import type { Lancamento, MaoDeObra, Produto } from './types'
 
 export const totalLanc = (l: Pick<Lancamento, 'itens' | 'maoDeObra' | 'desconto'>) =>
   +(l.itens.reduce((s, i) => s + i.quantidade * i.preco, 0) + l.maoDeObra - l.desconto).toFixed(2)
@@ -140,7 +140,16 @@ export const recebidoNoDia = (l: Lancamento, dia: string) =>
 
 export const subtotalPecas =(l: Pick<Lancamento, 'itens'>) => l.itens.reduce((s, i) => s + i.quantidade * i.preco, 0)
 
-export const comissao = (l: Lancamento) => (l.maoDeObra * l.comissaoPct) / 100
+/** Mãos de obra do serviço (os antigos guardavam uma só nos campos soltos) */
+export const maosDeObra = (l: Lancamento): MaoDeObra[] =>
+  l.maosDeObra ?? (l.tipo === 'servico' ? [{ valor: l.maoDeObra, instaladorId: l.instaladorId ?? '', comissaoPct: l.comissaoPct }] : [])
+
+/** Quem instalou (sem repetir) */
+export const instaladoresDe = (l: Lancamento) => [...new Set(maosDeObra(l).map((m) => m.instaladorId).filter(Boolean))]
+
+/** Comissão do serviço; com `instaladorId`, só a parte dessa pessoa */
+export const comissao = (l: Lancamento, instaladorId?: string) =>
+  maosDeObra(l).filter((m) => !instaladorId || m.instaladorId === instaladorId).reduce((s, m) => s + (m.valor * m.comissaoPct) / 100, 0)
 
 export const validadeOrcamento = (l: Lancamento) => new Date(new Date(l.criadoEm).getTime() + 7 * 864e5)
 

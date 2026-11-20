@@ -1,7 +1,7 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import { mensagemErro } from '../firebase'
 import { codigo, useStore } from '../store'
-import { FORMAS, type Forma, type Item, type Lancamento, type TipoLanc } from '../types'
+import { FORMAS, type Forma, type Item, type Lancamento, type MaoDeObra, type TipoLanc } from '../types'
 import { buscarProdutos, chaveDia, dinheiro, formatarTelefone, NOME_TIPO, normalizar, qtd, telefoneValido, totalLanc } from '../util'
 import { Botao, Campo, InputDinheiro, inputCls, MAX_DESCRICAO, MAX_TEXTO, Modal } from './ui'
 
@@ -61,10 +61,10 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
   const [data, setData] = useState(() => chaveDia(new Date()))
   const [descricao, setDescricao] = useState(origem?.descricao ?? '')
   const [itens, setItens] = useState<Item[]>(origem?.itens.map((i) => ({ ...i })) ?? [])
-  const [maoDeObra, setMaoDeObra] = useState(origem?.maoDeObra ?? 0)
+  // Orçamento usa só o valor da primeira; serviço pode ter duas, cada uma com instalador e comissão
+  const [maos, setMaos] = useState<MaoDeObra[]>([{ valor: origem?.maoDeObra ?? 0, instaladorId: '', comissaoPct: 50 }])
   const instaladores = colaboradores.filter((c) => c.ativo && c.funcoes.includes('instala'))
-  const [instaladorId, setInstaladorId] = useState<string>('')
-  const [comissaoPct, setComissaoPct] = useState(50)
+  const mudarMao = (k: number, m: Partial<MaoDeObra>) => { setMaos((ms) => ms.map((x, j) => (j === k ? { ...x, ...m } : x))); setErro('') }
   const [desconto, setDesconto] = useState(origem?.desconto ?? 0)
   const [pags, setPags] = useState<Pag[]>([{ forma: 'PIX', valor: 0, parcelas: 2, vencimento: '' }])
   const [nfEmitida, setNfEmitida] = useState(false)
@@ -72,7 +72,7 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
 
-  const mao = tipo === 'venda' ? 0 : maoDeObra
+  const mao = tipo === 'venda' ? 0 : tipo === 'orcamento' ? maos[0].valor : +maos.reduce((s, m) => s + m.valor, 0).toFixed(2)
   const total = totalLanc({ itens, maoDeObra: mao, desconto })
   const pecas = itens.reduce((s, i) => s + i.quantidade * i.preco, 0)
   // Com uma forma, ela recebe o total; com duas, a segunda recebe o que faltar
@@ -94,7 +94,11 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
     if (salvando) return
     if (!cliente.trim()) return setErro('Informe o nome do cliente.')
     if (!itens.length && !mao) return setErro('Adicione pelo menos uma peça ou a mão de obra.')
-    if (tipo === 'servico' && !instaladorId) return setErro('Escolha o instalador.')
+    if (tipo === 'servico') {
+      const k = maos.findIndex((m) => !m.instaladorId)
+      if (k >= 0) return setErro(maos.length > 1 ? `Escolha o instalador da mão de obra ${k + 1}.` : 'Escolha o instalador.')
+      if (maos.length > 1 && maos[1].valor <= 0) return setErro('Informe o valor da segunda mão de obra ou remova-a.')
+    }
     if (desconto > pecas + mao) return setErro('O desconto é maior que o total.')
     if (tipo !== 'orcamento' && pagamentos.some((p) => p.valor <= 0)) return setErro('Confira os valores do pagamento.')
     const prazos = tipo === 'orcamento' ? [] : pagamentos.filter((p) => p.forma === 'A prazo')
@@ -122,8 +126,9 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
       descricao: tipo !== 'venda' ? descricao.trim() || undefined : undefined,
       itens: itens.filter((i) => i.quantidade > 0),
       maoDeObra: mao,
-      instaladorId: tipo === 'servico' ? instaladorId : undefined,
-      comissaoPct: tipo === 'servico' ? comissaoPct : 0,
+      instaladorId: tipo === 'servico' ? maos[0].instaladorId : undefined,
+      comissaoPct: tipo === 'servico' ? maos[0].comissaoPct : 0,
+      maosDeObra: tipo === 'servico' ? maos : undefined,
       desconto,
       pagamentos: tipo === 'orcamento' ? [] : pagamentos.map((p) => ({ forma: p.forma, valor: p.valor, parcelas: p.forma === 'Crédito parcelado' ? p.parcelas : undefined, vencimento: p.forma === 'A prazo' ? p.vencimento : undefined })),
       nfEmitida: tipo !== 'orcamento' && nfEmitida,
@@ -211,31 +216,41 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
         </Campo>
       )}
 
-      {tipo !== 'venda' && (
+      {tipo === 'orcamento' && (
         <div className="grid gap-3 sm:grid-cols-3">
           <Campo rotulo="Mão de obra (R$)">
-            <InputDinheiro vazioSeZero valor={maoDeObra} aoMudar={setMaoDeObra} />
+            <InputDinheiro vazioSeZero valor={maos[0].valor} aoMudar={(v) => mudarMao(0, { valor: v })} />
           </Campo>
-          {tipo === 'servico' && (
-            <>
+        </div>
+      )}
+
+      {tipo === 'servico' && (
+        <div className="space-y-2">
+          {maos.map((m, k) => (
+            <div key={k} className="grid items-end gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[10rem_1fr_7rem_auto]">
+              <Campo rotulo={maos.length > 1 ? `Mão de obra ${k + 1} (R$)` : 'Mão de obra (R$)'}>
+                <InputDinheiro vazioSeZero valor={m.valor} aoMudar={(v) => mudarMao(k, { valor: v })} />
+              </Campo>
               <Campo rotulo="Instalador">
-                <select
-                  className={inputCls}
-                  value={instaladorId}
-                  onChange={(e) => {
-                    setInstaladorId(e.target.value)
-                  }}
-                >
+                <select className={inputCls} value={m.instaladorId} onChange={(e) => mudarMao(k, { instaladorId: e.target.value })}>
                   <option value="">Escolha…</option>
                   {instaladores.map((c) => (
                     <option key={c.id} value={c.id}>{c.nome}{!c.temLogin ? ' (sem login)' : ''}</option>
                   ))}
                 </select>
               </Campo>
-              <Campo rotulo="Comissão sobre mão de obra (%)">
-                <input type="number" min={0} max={100} className={inputCls} value={comissaoPct} onChange={(e) => setComissaoPct(+e.target.value)} />
+              <Campo rotulo="Comissão (%)">
+                <input type="number" min={0} max={100} className={inputCls} value={m.comissaoPct} onChange={(e) => mudarMao(k, { comissaoPct: +e.target.value })} />
               </Campo>
-            </>
+              {k > 0 ? (
+                <button type="button" onClick={() => setMaos((ms) => ms.slice(0, 1))} className="mb-1.5 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Remover segunda mão de obra">✕</button>
+              ) : <span className="hidden sm:block sm:w-6" />}
+            </div>
+          ))}
+          {maos.length < 2 && (
+            <button type="button" className="text-sm font-semibold text-blue-700 hover:underline" onClick={() => setMaos((ms) => [...ms, { valor: 0, instaladorId: '', comissaoPct: 50 }])}>
+              + Segunda mão de obra
+            </button>
           )}
         </div>
       )}
@@ -312,9 +327,12 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
 
       <div className="rounded-xl bg-slate-50 p-4 text-sm">
         <Linha rotulo="Peças" valor={dinheiro(pecas)} />
-        {tipo !== 'venda' && <Linha rotulo="Mão de obra" valor={dinheiro(mao)} />}
+        {tipo === 'orcamento' && <Linha rotulo="Mão de obra" valor={dinheiro(mao)} />}
+        {tipo === 'servico' && maos.map((m, k) => <Linha key={k} rotulo={`Mão de obra${maos.length > 1 ? ` ${k + 1}` : ''}`} valor={dinheiro(m.valor)} />)}
         {desconto > 0 && <Linha rotulo="Desconto" valor={`− ${dinheiro(desconto)}`} />}
-        {tipo === 'servico' && mao > 0 && <Linha rotulo={`Comissão do instalador (${comissaoPct}%)`} valor={dinheiro((mao * comissaoPct) / 100)} fraco />}
+        {tipo === 'servico' && maos.map((m, k) => m.valor > 0 && (
+          <Linha key={k} rotulo={`Comissão de ${colaboradores.find((c) => c.id === m.instaladorId)?.nome.split(' ')[0] ?? 'instalador'} (${m.comissaoPct}%)`} valor={dinheiro((m.valor * m.comissaoPct) / 100)} fraco />
+        ))}
         <div className="mt-2 flex items-baseline justify-between border-t border-slate-200 pt-2">
           <span className="font-display text-lg font-semibold uppercase">Total</span>
           <span className="font-display text-3xl font-bold text-emerald-700 tabular-nums">{dinheiro(total)}</span>

@@ -63,6 +63,12 @@ export interface Item {
   preco: number
 }
 
+export interface MaoDeObra {
+  valor: number
+  instaladorId: string
+  comissaoPct: number
+}
+
 export interface Pagamento {
   forma: Forma
   valor: number
@@ -93,9 +99,13 @@ export interface Lancamento {
   /** Serviço realizado: o que foi feito (ex.: montagem de peça trazida pelo cliente) */
   descricao?: string
   itens: Item[]
+  /** Soma das mãos de obra */
   maoDeObra: number
+  /** Instalador e comissão da primeira mão de obra (serviços antigos só têm estes) */
   instaladorId?: string
   comissaoPct: number
+  /** Serviço realizado: cada mão de obra com o seu instalador e comissão */
+  maosDeObra?: MaoDeObra[]
   desconto: number
   pagamentos: Pagamento[]
   nfEmitida: boolean

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { codigo, useStore } from '../store'
 import { FORMAS_CAIXA, type Forma, type Item, type Lancamento, type Pagamento } from '../types'
 import { baixarPdf } from '../pdf'
-import { comissao, dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, LOJA, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
+import { dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, LOJA, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
 import { EditorPecas, NovoLancamento } from './NovoLancamento'
 import { Botao, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_TEXTO, Modal, SeloSituacao } from './ui'
 
@@ -136,7 +136,7 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
               {l.tipo === 'servico' && <Info rotulo="KM" valor={l.km ? `${qtd(l.km)} km` : '—'} />}
               <Info rotulo={l.tipo === 'servico' ? 'Data do serviço' : l.tipo === 'venda' ? 'Data da venda' : 'Lançado em'} valor={dataHora(l.criadoEm)} />
               <Info rotulo="Lançado por" valor={colaborador(l.criadoPor)?.nome ?? '—'} />
-              {l.tipo === 'servico' && <Info rotulo="Instalador" valor={colaborador(l.instaladorId)?.nome ?? '—'} />}
+              {l.tipo === 'servico' && <Info rotulo={instaladoresDe(l).length > 1 ? 'Instaladores' : 'Instalador'} valor={instaladoresDe(l).map((c) => colaborador(c)?.nome).join(' e ') || '—'} />}
               {l.tipo === 'orcamento' && <Info rotulo="Válido até" valor={dataCurta(validadeOrcamento(l))} destaque={orcamentoVencido(l)} />}
               {l.tipo !== 'orcamento' && <Info rotulo="Nota fiscal" valor={l.nfEmitida ? `Emitida · nº ${l.nfNumero}` : 'Não emitida'} />}
               {origem && <Info rotulo="Origem" valor={`Orçamento ${codigo(origem)}`} />}
@@ -241,7 +241,7 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
           l={l}
           produtoNome={(id) => produto(id)?.nome ?? ''}
           vendedor={colaborador(l.criadoPor)?.nome ?? ''}
-          instalador={colaborador(l.instaladorId)?.nome ?? ''}
+          instaladores={instaladoresDe(l).map((c) => colaborador(c)?.nome ?? '')}
         />,
         document.body,
       )}
@@ -307,10 +307,13 @@ function ItensTabela({ l }: { l: Lancamento }) {
         </tbody>
         <tfoot className="border-t border-slate-200 bg-slate-50/60">
           <Rodape rotulo="Peças" valor={dinheiro(subtotalPecas(l))} />
-          {l.maoDeObra > 0 && <Rodape rotulo="Mão de obra" valor={dinheiro(l.maoDeObra)} />}
-          {l.tipo === 'servico' && l.maoDeObra > 0 && (
-            <Rodape rotulo={`Comissão de ${colaborador(l.instaladorId)?.nome.split(' ')[0]} (${l.comissaoPct}%)`} valor={dinheiro(comissao(l))} fraco />
-          )}
+          {l.tipo !== 'servico' && l.maoDeObra > 0 && <Rodape rotulo="Mão de obra" valor={dinheiro(l.maoDeObra)} />}
+          {l.tipo === 'servico' && maosDeObra(l).filter((m) => m.valor > 0).map((m, k) => (
+            <Rodape key={k} rotulo={`Mão de obra (${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'})`} valor={dinheiro(m.valor)} />
+          ))}
+          {l.tipo === 'servico' && maosDeObra(l).filter((m) => m.valor > 0).map((m, k) => (
+            <Rodape key={`c${k}`} rotulo={`Comissão de ${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'} (${m.comissaoPct}%)`} valor={dinheiro((m.valor * m.comissaoPct) / 100)} fraco />
+          ))}
           {l.desconto > 0 && <Rodape rotulo="Desconto" valor={`− ${dinheiro(l.desconto)}`} />}
           <tr>
             <td colSpan={3} className="px-3 py-2 text-right font-display text-base font-semibold uppercase">Total</td>
@@ -331,7 +334,7 @@ function Rodape({ rotulo, valor, fraco }: { rotulo: string; valor: string; fraco
   )
 }
 
-function DocumentoImpresso({ l, produtoNome, vendedor, instalador, ref }: { l: Lancamento; produtoNome: (id: string) => string; vendedor: string; instalador: string; ref?: Ref<HTMLDivElement> }) {
+function DocumentoImpresso({ l, produtoNome, vendedor, instaladores, ref }: { l: Lancamento; produtoNome: (id: string) => string; vendedor: string; instaladores: string[]; ref?: Ref<HTMLDivElement> }) {
   const orc = l.tipo === 'orcamento'
   return (
     <div ref={ref} className="documento-impresso hidden bg-white text-[11pt] text-black print:block">
@@ -358,7 +361,7 @@ function DocumentoImpresso({ l, produtoNome, vendedor, instalador, ref }: { l: L
         {!!l.km && <div><b>KM:</b> {qtd(l.km)} km</div>}
         {orc && <div><b>Válido até:</b> {dataCurta(validadeOrcamento(l))} (7 dias)</div>}
         <div><b>Atendente:</b> {vendedor}</div>
-        {l.tipo === 'servico' && instalador && <div><b>Instalador:</b> {instalador}</div>}
+        {l.tipo === 'servico' && instaladores.length > 0 && <div><b>{instaladores.length > 1 ? 'Instaladores' : 'Instalador'}:</b> {instaladores.join(' e ')}</div>}
         {!orc && l.nfEmitida && <div><b>Nota fiscal:</b> nº {l.nfNumero}</div>}
       </div>
       {l.descricao && (
@@ -382,9 +385,9 @@ function DocumentoImpresso({ l, produtoNome, vendedor, instalador, ref }: { l: L
               <td className="py-1.5 text-right">{dinheiro(i.quantidade * i.preco)}</td>
             </tr>
           ))}
-          {l.maoDeObra > 0 && (
-            <tr className="border-b border-slate-300"><td className="py-1.5">Mão de obra / instalação</td><td /><td /><td className="py-1.5 text-right">{dinheiro(l.maoDeObra)}</td></tr>
-          )}
+          {(l.tipo === 'servico' ? maosDeObra(l) : [{ valor: l.maoDeObra }]).filter((m) => m.valor > 0).map((m, k) => (
+            <tr key={`m${k}`} className="border-b border-slate-300"><td className="py-1.5">Mão de obra / instalação</td><td /><td /><td className="py-1.5 text-right">{dinheiro(m.valor)}</td></tr>
+          ))}
         </tbody>
       </table>
       <div className="mt-3 ml-auto w-64 space-y-1">

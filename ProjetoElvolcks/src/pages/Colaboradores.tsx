@@ -4,7 +4,7 @@ import { useStore, type DadosPessoa } from '../store'
 import { HistoricoColaborador } from './HistoricoColaborador'
 import type { Colaborador, Funcao } from '../types'
 import { SeletorPeriodo } from '../components/SeletorPeriodo'
-import { chaveMes, comissao, dinheiro, noPeriodo, totalLanc } from '../util'
+import { chaveMes, comissao, dinheiro, instaladoresDe, noPeriodo, totalLanc } from '../util'
 
 const NOME_FUNCAO = { vende: 'Vende', instala: 'Instala', admin: 'Administrador' }
 
@@ -35,7 +35,7 @@ export function Colaboradores() {
       </Titulo>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {colaboradores.map((c) => {
-          const servicos = doMes.filter((l) => l.tipo === 'servico' && l.instaladorId === c.id)
+          const servicos = doMes.filter((l) => l.tipo === 'servico' && instaladoresDe(l).includes(c.id))
           const vendas = doMes.filter((l) => l.tipo === 'venda' && l.criadoPor === c.id)
           const instala = c.funcoes.includes('instala')
           const vende = c.funcoes.includes('vende')
@@ -59,7 +59,7 @@ export function Colaboradores() {
               </div>
               <dl className="grid grid-cols-3 divide-x divide-slate-100 text-center">
                 <Numero rotulo="Serviços" valor={instala ? String(servicos.length) : '—'} />
-                <Numero rotulo="Comissão" valor={instala ? dinheiro(servicos.reduce((s, l) => s + comissao(l), 0)) : '—'} dinheiro={instala} />
+                <Numero rotulo="Comissão" valor={instala ? dinheiro(servicos.reduce((s, l) => s + comissao(l, c.id), 0)) : '—'} dinheiro={instala} />
                 <Numero rotulo="Vendas" valor={vende ? dinheiro(vendas.reduce((s, l) => s + totalLanc(l), 0)) : '—'} dinheiro={vende} sub={vende ? `${vendas.length} ${vendas.length === 1 ? "venda" : "vendas"}` : undefined} />
               </dl>
               </button>
