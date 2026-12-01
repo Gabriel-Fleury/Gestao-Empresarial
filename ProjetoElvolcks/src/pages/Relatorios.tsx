@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { Cadeado, inputCls, Painel, Titulo } from '../components/ui'
+import { FiltroDatas } from '../components/FiltroDatas'
+import { Cadeado, Painel, Titulo } from '../components/ui'
 import { useStore } from '../store'
-import { chaveDia, chaveMes, dinheiro, entraNoCaixa, nomeMes, qtd, totalLanc, ultimosMeses } from '../util'
+import { chaveDia, chaveMes, dinheiro, entraNoCaixa, faixaDoFiltro, naFaixa, qtd, textoFiltro, totalLanc, type FiltroData } from '../util'
 
 export function Relatorios() {
   const { lancamentos, produto, isAdmin, avisoAdmin } = useStore()
-  const meses = ultimosMeses(3)
-  const [mes, setMes] = useState(meses[0])
-  const doMes = lancamentos.filter((l) => entraNoCaixa(l) && chaveMes(l.criadoEm) === mes)
+  const [filtro, setFiltro] = useState<FiltroData>(() => ({ periodo: chaveMes(new Date()), de: chaveDia(new Date()), ate: chaveDia(new Date()) }))
+  const faixa = faixaDoFiltro(filtro)
+  const doMes = lancamentos.filter((l) => entraNoCaixa(l) && naFaixa(l.criadoEm, faixa))
 
   const pecas = new Map<string, { q: number; v: number }>()
   for (const l of doMes) for (const i of l.itens) {
@@ -34,14 +35,14 @@ export function Relatorios() {
 
   return (
     <>
-      <Titulo acao={<select className={`${inputCls} w-auto!`} value={mes} onChange={(e) => setMes(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{nomeMes(m)}</option>)}</select>}>
+      <Titulo acao={<FiltroDatas valor={filtro} aoMudar={setFiltro} />}>
         Relatórios
       </Titulo>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi rotulo="Peça mais vendida" valor={ranking[0] ? produto(ranking[0][0])!.nome : '—'} sub={ranking[0] ? `${qtd(ranking[0][1].q)} unidades` : ''} texto />
         <Kpi rotulo="Dia com maior faturamento" valor={melhor ? fmtDia(melhor[0]) : '—'} sub={melhor ? (isAdmin ? dinheiro(melhor[1]) : oculto) : ''} texto />
-        <Kpi rotulo="Serviços realizados" valor={String(servicos)} sub={`${vendas} vendas no mês`} />
-        <Kpi rotulo="Faturamento do mês" valor={isAdmin ? dinheiro(faturamento) : oculto} sub={`${doMes.length} lançamentos`} dinheiro />
+        <Kpi rotulo="Serviços realizados" valor={String(servicos)} sub={`${vendas} vendas · ${textoFiltro(filtro).toLowerCase()}`} />
+        <Kpi rotulo="Faturamento no período" valor={isAdmin ? dinheiro(faturamento) : oculto} sub={`${doMes.length} lançamentos`} dinheiro />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">

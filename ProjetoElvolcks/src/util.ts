@@ -93,6 +93,49 @@ export const nomeMes = (chave: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
+/** Dias AAAA-MM-DD, inclusive */
+export interface Faixa {
+  de: string
+  ate: string
+}
+
+/** Filtro de data: 'hoje', 'ontem', 'semana', um mês ('AAAA-MM') ou 'datas' (de/até escolhidos; vazio = sem limite) */
+export interface FiltroData {
+  periodo: string
+  de: string
+  ate: string
+}
+
+export const faixaDoFiltro = ({ periodo, de, ate }: FiltroData): Faixa => {
+  const hoje = chaveDia(new Date())
+  if (periodo === 'hoje') return { de: hoje, ate: hoje }
+  if (periodo === 'ontem') {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    return { de: chaveDia(d), ate: chaveDia(d) }
+  }
+  if (periodo === 'semana') return { de: inicioSemana(), ate: hoje }
+  if (/^\d{4}-\d{2}$/.test(periodo)) return { de: `${periodo}-01`, ate: `${periodo}-31` }
+  return { de: de || '0000-00-00', ate: ate || '9999-99-99' }
+}
+
+export const naFaixa = (iso: string, f: Faixa) => {
+  const d = chaveDia(iso)
+  return d >= f.de && d <= f.ate
+}
+
+/** Texto do período para títulos e relatórios */
+export const textoFiltro = (f: FiltroData) => {
+  if (f.periodo === 'hoje') return 'Hoje'
+  if (f.periodo === 'ontem') return 'Ontem'
+  if (f.periodo === 'semana') return 'Esta semana'
+  if (/^\d{4}-\d{2}$/.test(f.periodo)) return nomeMes(f.periodo)
+  if (f.de && f.ate) return f.de === f.ate ? dataDia(f.de) : `${dataDia(f.de)} a ${dataDia(f.ate)}`
+  if (f.de) return `A partir de ${dataDia(f.de)}`
+  if (f.ate) return `Até ${dataDia(f.ate)}`
+  return 'Todo o período'
+}
+
 /** Segunda-feira da semana atual (AAAA-MM-DD). */
 export const inicioSemana = () => {
   const d = new Date()
@@ -126,17 +169,19 @@ export const pagamentoAtrasado = (l: Lancamento) => pagamentoPendente(l) && (pag
 export const dataDia = (chave: string) => chave.split('-').reverse().join('/')
 
 /**
- * O que entrou no caixa num dia: à vista no dia do lançamento;
+ * O que entrou no caixa entre dois dias (inclusive): à vista no dia do lançamento;
  * a prazo só no dia em que o pagamento foi confirmado, pela forma recebida.
  */
-export const recebidoNoDia = (l: Lancamento, dia: string) =>
+export const recebidoEntre = (l: Lancamento, f: Faixa) =>
   !entraNoCaixa(l)
     ? []
     : l.pagamentos.flatMap((p) =>
         p.forma === 'A prazo'
-          ? p.pagoEm && chaveDia(p.pagoEm) === dia ? [{ forma: p.recebidoCom ?? 'Dinheiro', valor: p.valor }] : []
-          : chaveDia(l.criadoEm) === dia ? [{ forma: p.forma, valor: p.valor }] : [],
+          ? p.pagoEm && naFaixa(p.pagoEm, f) ? [{ forma: p.recebidoCom ?? 'Dinheiro', valor: p.valor }] : []
+          : naFaixa(l.criadoEm, f) ? [{ forma: p.forma, valor: p.valor }] : [],
       )
+
+export const recebidoNoDia = (l: Lancamento, dia: string) => recebidoEntre(l, { de: dia, ate: dia })
 
 export const subtotalPecas =(l: Pick<Lancamento, 'itens'>) => l.itens.reduce((s, i) => s + i.quantidade * i.preco, 0)
 
