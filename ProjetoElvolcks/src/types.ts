@@ -34,6 +34,8 @@ export interface Produto {
   custo?: number
   preco: number
   quantidade: number
+  /** Excluído do estoque: some das listas e buscas, mas lançamentos antigos continuam mostrando a peça */
+  excluido?: boolean
 }
 
 export type TipoMov = 'entrada' | 'ajuste' | 'venda' | 'servico' | 'cancelamento'

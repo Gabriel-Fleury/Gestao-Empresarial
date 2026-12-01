@@ -54,6 +54,8 @@ interface Store {
   novoProduto: (nome: string, marca: string, custo: number, preco: number, quantidade: number) => Promise<void>
   /** Muda nome, marca e preços; `delta` ≠ 0 também corrige a quantidade (fica no histórico como correção) */
   corrigirProduto: (id: string, dados: Pick<Produto, 'nome' | 'marca' | 'custo' | 'preco'>, delta: number) => Promise<boolean>
+  /** Tira o produto do estoque (só administrador); o histórico continua com o nome dele */
+  excluirProduto: (id: string) => Promise<boolean>
   produto: (id: string) => Produto | undefined
   colaborador: (id?: string) => Colaborador | undefined
 }
@@ -72,7 +74,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null | undefined>(undefined) // undefined = ainda verificando
   const [colaboradores, setColaboradores] = useState<Colaborador[] | null>(null)
   const [clientes, setClientes] = useState<Cliente[]>([])
-  const [produtos, setProdutos] = useState<Produto[]>([])
+  const [todosProdutos, setProdutos] = useState<Produto[]>([])
+  // Excluídos ficam fora das listas, mas `produto(id)` ainda acha (lançamentos e histórico antigos)
+  const produtos = todosProdutos.filter((p) => !p.excluido)
   const [lancamentos, setLancamentos] = useState<Lancamento[]>([])
   const [movimentacoes, setMovs] = useState<MovEstoque[]>([])
   const [alteracoes, setAlteracoes] = useState<Alteracao[]>([])
@@ -265,6 +269,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const excluirProduto = async (id: string) => {
+    if (!isAdmin) {
+      avisar(AVISO_ADMIN, 'erro')
+      return false
+    }
+    try {
+      await updateDoc(doc(db, 'produtos', id), { excluido: true })
+      return true
+    } catch (e) {
+      falhou(e)
+      return false
+    }
+  }
+
   const entrar = async (login: string, senha: string) => {
     setAvisoLogin('')
     try {
@@ -392,8 +410,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     estado, logado, usuario: usuario!, avisoLogin, isAdmin, entrar, sair: () => signOut(auth), trocarSenha, salvarPessoa, alternarAtivo,
     colaboradores: colaboradores ?? [], clientes, salvarCliente, produtos, lancamentos, movimentacoes, alteracoes, toast, avisar,
     avisoAdmin: () => avisar(AVISO_ADMIN, 'erro'),
-    lancar, cancelar, editar, confirmarPagamento, movimentarEstoque, novoProduto, corrigirProduto,
-    produto: (id) => produtos.find((p) => p.id === id),
+    lancar, cancelar, editar, confirmarPagamento, movimentarEstoque, novoProduto, corrigirProduto, excluirProduto,
+    produto: (id) => todosProdutos.find((p) => p.id === id),
     colaborador: (id) => colaboradores?.find((c) => c.id === id),
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

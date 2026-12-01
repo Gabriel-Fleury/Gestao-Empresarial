@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Botao, Campo, inputCls, Modal, Painel, Selo, Titulo, Vazio } from '../components/ui'
+import { Botao, Cadeado, Campo, inputCls, Modal, Painel, Selo, Titulo, Vazio } from '../components/ui'
 import { useStore } from '../store'
 import type { Produto, TipoMov } from '../types'
 import { buscarProdutos, dataHora, dinheiro, produtoComMesmoNome, qtd } from '../util'
@@ -158,7 +158,8 @@ function MexerEstoque({ p, tipo, aoFechar }: { p: Produto; tipo: 'entrada' | 'aj
 }
 
 function CorrigirProduto({ p, aoFechar }: { p: Produto; aoFechar: () => void }) {
-  const { corrigirProduto, avisar, produtos } = useStore()
+  const { corrigirProduto, excluirProduto, avisar, avisoAdmin, isAdmin, produtos } = useStore()
+  const [excluindo, setExcluindo] = useState(false)
   const [nome, setNome] = useState(p.nome)
   const [marca, setMarca] = useState(p.marca ?? '')
   const [custo, setCusto] = useState(p.custo ?? 0)
@@ -192,10 +193,31 @@ function CorrigirProduto({ p, aoFechar }: { p: Produto; aoFechar: () => void }) 
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">Mudança de quantidade fica registrada no histórico com seu nome, data e hora. O novo preço vale para os próximos lançamentos.</p>
-      <div className="mt-4 flex justify-end gap-2">
-        <Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao>
-        <Botao disabled={!nome.trim() || preco <= 0 || !!repetido} onClick={salvar}>Salvar</Botao>
-      </div>
+      {excluindo ? (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm">
+          <p className="font-semibold text-red-800">Excluir {p.nome}?</p>
+          <p className="text-red-700">Ele sai do estoque e das buscas. Vendas, serviços e orçamentos antigos continuam mostrando a peça.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <Botao variante="secundario" onClick={() => setExcluindo(false)}>Voltar</Botao>
+            <Botao className="bg-red-700 hover:bg-red-800" onClick={async () => { if (await excluirProduto(p.id)) { avisar(`${p.nome} excluído do estoque`); aoFechar() } }}>Excluir produto</Botao>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => (isAdmin ? setExcluindo(true) : avisoAdmin())}
+            className="mr-auto inline-flex items-center gap-1 rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+            title="Excluir produto"
+            aria-label="Excluir produto"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" /></svg>
+            {!isAdmin && <Cadeado />}
+          </button>
+          <Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao>
+          <Botao disabled={!nome.trim() || preco <= 0 || !!repetido} onClick={salvar}>Salvar</Botao>
+        </div>
+      )}
     </Modal>
   )
 }
