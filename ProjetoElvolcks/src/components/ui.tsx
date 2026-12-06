@@ -1,14 +1,16 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { dataDia, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo } from '../util'
+import { useStore } from '../store'
 import type { Lancamento } from '../types'
 
 export function Logo({ size = 64 }: { size?: number }) {
+  const { loja } = useStore()
   const [falhou, setFalhou] = useState(false)
   if (!falhou)
     return (
       <img
-        src="/elvolcks-logo-circulo.png"
-        alt="Elvolcks Auto Som"
+        src={loja?.logoUrl || '/elvolcks-logo-circulo.png'}
+        alt={loja?.nome ?? 'Elvolcks Auto Som'}
         width={size}
         height={size}
         className="rounded-full"
@@ -26,6 +28,21 @@ export function Logo({ size = 64 }: { size?: number }) {
         AUTO SOM
       </text>
     </svg>
+  )
+}
+
+/** Nome e dados da loja no topo dos documentos impressos (vêm da tabela lojas) */
+export function CabecalhoLoja({ completo = false }: { completo?: boolean }) {
+  const { loja } = useStore()
+  if (!loja) return null
+  const linha = (...partes: (string | false | undefined)[]) => partes.filter(Boolean).join(' · ')
+  return (
+    <>
+      <div className={`font-marca ${completo ? 'text-2xl' : 'text-xl'} leading-tight font-bold uppercase`}>{loja.nome}</div>
+      <div>{linha(loja.razaoSocial, loja.cnpj && `CNPJ ${loja.cnpj}`)}</div>
+      {completo && <div>{linha(loja.endereco, loja.cep && `CEP ${loja.cep}`)}</div>}
+      {completo && <div>{linha(loja.whatsapp && `WhatsApp ${loja.whatsapp}`, loja.telefone && `Telefone ${loja.telefone}`)}</div>}
+    </>
   )
 }
 

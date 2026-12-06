@@ -1,5 +1,5 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
-import { mensagemErro } from '../firebase'
+import { mensagemErro } from '../supabase'
 import { codigo, useStore } from '../store'
 import { FORMAS, type Forma, type Item, type Lancamento, type MaoDeObra, type TipoLanc } from '../types'
 import { buscarProdutos, chaveDia, dinheiro, formatarTelefone, NOME_TIPO, normalizar, qtd, telefoneValido, totalLanc } from '../util'

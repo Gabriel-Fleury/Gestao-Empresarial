@@ -1,7 +1,7 @@
 import { codigo, useStore } from '../store'
 import type { Lancamento, TipoLanc } from '../types'
-import { dataCurta, dataHora, dinheiro, instaladoresDe, LOJA, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, subtotalPecas, totalLanc } from '../util'
-import { Logo } from './ui'
+import { dataCurta, dataHora, dinheiro, instaladoresDe, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, subtotalPecas, totalLanc } from '../util'
+import { CabecalhoLoja, Logo } from './ui'
 
 const TITULOS: Record<TipoLanc, string> = { venda: 'Vendas', orcamento: 'Orçamentos', servico: 'Serviços realizados' }
 
@@ -37,8 +37,7 @@ export function RelatorioLancamentos({ tipo, lista, periodo, filtros }: { tipo: 
       <header className="flex items-center gap-4 border-b-2 border-black pb-3">
         <Logo size={64} />
         <div className="flex-1">
-          <div className="font-marca text-xl leading-tight font-bold uppercase">{LOJA.nome}</div>
-          <div>{LOJA.razaoSocial} · {LOJA.cnpj}</div>
+          <CabecalhoLoja />
         </div>
         <div className="text-right">
           <div className="font-display text-xl font-bold uppercase">Relatório de {TITULOS[tipo].toLowerCase()}</div>

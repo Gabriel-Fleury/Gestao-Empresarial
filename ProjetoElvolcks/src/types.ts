@@ -1,5 +1,21 @@
 export type Funcao = 'vende' | 'instala' | 'admin'
 
+/** Dados da loja (vêm da tabela lojas; aparecem no orçamento impresso e nos relatórios) */
+export interface Loja {
+  id: string
+  nome: string
+  razaoSocial?: string
+  /** Só os números formatados: 00.000.000/0000-00 */
+  cnpj?: string
+  endereco?: string
+  /** 00000-000 */
+  cep?: string
+  whatsapp?: string
+  telefone?: string
+  /** Endereço da imagem da logo; sem ela, usa a logo padrão */
+  logoUrl?: string
+}
+
 export interface Colaborador {
   id: string
   nome: string
@@ -9,7 +25,7 @@ export interface Colaborador {
   comissaoPadrao: number
   /** Nome de usuário para entrar no sistema */
   usuario?: string
-  /** Conta do Firebase Authentication ligada a esta pessoa */
+  /** Conta de login (Supabase Auth) ligada a esta pessoa */
   uid?: string
 }
 

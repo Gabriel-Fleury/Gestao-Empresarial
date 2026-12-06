@@ -1,38 +1,59 @@
-# Publica o sistema em https://elvolcks-auto-som.web.app a cada commit na main.
-name: Publicar site
+# Depois da migração, o sistema é publicado pelo Cloudflare Pages (ele mesmo lê o GitHub a cada commit).
+# Este fluxo só troca o endereço antigo (elvolcks-auto-som.web.app) por uma página que leva ao novo,
+# para ninguém continuar lançando no sistema antigo por um atalho salvo.
+#
+# Antes de juntar a branch na main, cadastre o endereço novo em:
+# GitHub → Settings → Secrets and variables → Actions → Variables → New repository variable
+#   Nome: NOVO_ENDERECO   Valor: https://<seu-projeto>.pages.dev
+name: Redirecionar endereço antigo
 
 on:
   push:
     branches: [main]
     paths:
-      - 'ProjetoElvolcks/**'
       - '.github/workflows/publicar.yml'
-  workflow_dispatch: # botão "Run workflow" na aba Actions, para publicar manualmente
-
-# Dois commits seguidos: o mais novo espera o anterior terminar
-concurrency:
-  group: publicar-site
-  cancel-in-progress: false
+  workflow_dispatch:
 
 jobs:
-  publicar:
+  redirecionar:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ProjetoElvolcks
     steps:
-      - uses: actions/checkout@v4
+      - name: Conferir o endereço novo
+        env:
+          NOVO: ${{ vars.NOVO_ENDERECO }}
+        run: |
+          if [[ ! "$NOVO" =~ ^https:// ]]; then
+            echo "::error::Cadastre a variável NOVO_ENDERECO (ex.: https://gestao-empresarial.pages.dev). O site antigo não foi alterado."
+            exit 1
+          fi
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ProjetoElvolcks/package-lock.json
-
-      - run: npm ci
-
-      # Se o código tiver erro, para aqui e o site no ar continua como estava
-      - run: npm run build
+      - name: Montar a página de aviso
+        env:
+          NOVO: ${{ vars.NOVO_ENDERECO }}
+        run: |
+          mkdir -p aviso/public
+          cat > aviso/firebase.json <<'JSON'
+          { "hosting": { "public": "public", "rewrites": [{ "source": "**", "destination": "/index.html" }] } }
+          JSON
+          cat > aviso/public/index.html <<HTML
+          <!doctype html>
+          <html lang="pt-BR">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="3; url=$NOVO">
+            <title>O sistema mudou de endereço</title>
+            <style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f1f5f9;color:#0f172a;text-align:center}a{color:#1d4ed8;font-weight:600}</style>
+          </head>
+          <body>
+            <main>
+              <h1>O sistema mudou de endereço</h1>
+              <p>Abrindo o novo endereço… Atualize o seu atalho:</p>
+              <p><a href="$NOVO">$NOVO</a></p>
+            </main>
+          </body>
+          </html>
+          HTML
 
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -40,4 +61,4 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ELVOLCKS_AUTO_SOM }}
           projectId: elvolcks-auto-som
           channelId: live
-          entryPoint: ./ProjetoElvolcks
+          entryPoint: ./aviso

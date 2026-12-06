@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom'
 import { codigo, useStore } from '../store'
 import { FORMAS_CAIXA, type Forma, type Item, type Lancamento, type MaoDeObra, type Pagamento } from '../types'
 import { baixarPdf } from '../pdf'
-import { dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, LOJA, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
+import { dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
 import { EditorMaosDeObra, EditorPecas, erroMaosDeObra, NovoLancamento } from './NovoLancamento'
-import { Botao, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_TEXTO, Modal, SeloSituacao } from './ui'
+import { Botao, CabecalhoLoja, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_TEXTO, Modal, SeloSituacao } from './ui'
 
 export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) {
   const { lancamentos, alteracoes, colaborador, produto, isAdmin, avisoAdmin, cancelar, editar, confirmarPagamento, avisar } = useStore()
@@ -370,10 +370,7 @@ function DocumentoImpresso({ l, produtoNome, vendedor, instaladores, ref }: { l:
       <header className="flex items-center gap-5 border-b-2 border-black pb-4">
         <Logo size={96} />
         <div className="flex-1">
-          <div className="font-marca text-2xl leading-tight font-bold uppercase">{LOJA.nome}</div>
-          <div>{LOJA.razaoSocial} · {LOJA.cnpj}</div>
-          <div>{LOJA.endereco} · {LOJA.cep}</div>
-          <div>WhatsApp {LOJA.whatsapp} · Telefone {LOJA.telefone}</div>
+          <CabecalhoLoja completo />
         </div>
         <div className="text-right">
           <div className="font-display text-2xl font-bold uppercase">{NOME_TIPO[l.tipo]}</div>
