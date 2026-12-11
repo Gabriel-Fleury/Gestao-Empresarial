@@ -4,7 +4,7 @@ import { Painel, Selo, SeloSituacao, Vazio } from '../components/ui'
 import { codigo, useStore } from '../store'
 import type { Lancamento, TipoLanc } from '../types'
 import { SeletorPeriodo } from '../components/SeletorPeriodo'
-import { comissao, dataHora, dinheiro, instaladoresDe, noPeriodo, totalLanc } from '../util'
+import { comissao, dataComissao, dataCurta, dataHora, dinheiro, instaladoresDe, noPeriodo, pagamentoPendente, pagamentoPrazo, totalLanc } from '../util'
 
 const ABAS: { tipo: TipoLanc; nome: string }[] = [
   { tipo: 'servico', nome: 'Serviços' },
@@ -27,7 +27,18 @@ export function HistoricoColaborador({ id, periodoInicial = 'tudo', aoVoltar }: 
   const porTipo = (t: TipoLanc) => doPeriodo.filter((l) => l.tipo === t)
   const lista = porTipo(aba)
   const validos = lista.filter((l) => l.situacao !== 'cancelado')
-  const comissaoTotal = validos.reduce((s, l) => s + comissao(l, id), 0)
+  // Serviço a prazo só entra na comissão quando o pagamento é confirmado, no período em que o cliente pagou
+  const comissaoTotal = lancamentos
+    .filter((l) => l.situacao !== 'cancelado' && l.tipo === 'servico' && instaladoresDe(l).includes(id))
+    .filter((l) => { const d = dataComissao(l); return !!d && noPeriodo(d, periodo) })
+    .reduce((s, l) => s + comissao(l, id), 0)
+
+  const celulaComissao = (l: Lancamento) => {
+    if (!instaladoresDe(l).includes(id) || l.situacao === 'cancelado') return '—'
+    if (pagamentoPendente(l)) return <span className="text-amber-700">{dinheiro(comissao(l, id))} · aguardando pagamento</span>
+    const pagoEm = pagamentoPrazo(l)?.pagoEm
+    return <>{dinheiro(comissao(l, id))}{pagoEm && <span className="block text-xs text-slate-500">pago em {dataCurta(pagoEm)}</span>}</>
+  }
 
   const papel = (l: Lancamento) => {
     const instalou = l.tipo === 'servico' && instaladoresDe(l).includes(id)
@@ -93,7 +104,7 @@ export function HistoricoColaborador({ id, periodoInicial = 'tudo', aoVoltar }: 
                   <td className="px-3 py-2.5 text-slate-600">{l.veiculo || '—'}</td>
                   {aba === 'servico' && <td className="px-3 py-2.5 text-slate-600">{papel(l)}</td>}
                   {aba === 'servico' && (
-                    <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums">{instaladoresDe(l).includes(id) && l.situacao !== 'cancelado' ? dinheiro(comissao(l, id)) : '—'}</td>
+                    <td className="px-3 py-2.5 text-right text-slate-600 tabular-nums">{celulaComissao(l)}</td>
                   )}
                   <td className="px-3 py-2.5"><SeloSituacao l={l} /></td>
                   <td className={`px-4 py-2.5 text-right tabular-nums ${l.situacao === 'cancelado' ? 'text-slate-400 line-through' : 'text-emerald-700'}`}>{dinheiro(totalLanc(l))}</td>
@@ -108,7 +119,7 @@ export function HistoricoColaborador({ id, periodoInicial = 'tudo', aoVoltar }: 
           <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 px-4 py-3 text-sm">
             <span className="text-slate-500">{lista.length} {lista.length === 1 ? 'lançamento' : 'lançamentos'}</span>
             <span className="flex flex-wrap gap-x-5">
-              {aba === 'servico' && <span>Comissão: <b className="text-slate-800 tabular-nums">{dinheiro(comissaoTotal)}</b></span>}
+              {aba === 'servico' && <span title="Serviços a prazo contam no período em que o cliente pagou">Comissão no período: <b className="text-slate-800 tabular-nums">{dinheiro(comissaoTotal)}</b></span>}
               <span>Soma (sem cancelados): <b className="text-emerald-700 tabular-nums">{dinheiro(validos.reduce((s, l) => s + totalLanc(l), 0))}</b></span>
             </span>
           </div>

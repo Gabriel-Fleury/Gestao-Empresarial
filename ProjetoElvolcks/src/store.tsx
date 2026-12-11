@@ -6,7 +6,7 @@ import {
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { auth, criarConta, db, emailDoUsuario, mensagemErro } from './firebase'
 import type { Alteracao, Cliente, Colaborador, Forma, Funcao, Lancamento, MovEstoque, Produto, TipoMov } from './types'
-import { cpfCnpjValido, dinheiro, emailValido, formatarCep, formatarCpfCnpj, formatarTelefone, produtoComMesmoNome, telefoneValido } from './util'
+import { chaveDia, cpfCnpjValido, dataDia, dinheiro, emailValido, formatarCep, formatarCpfCnpj, formatarTelefone, produtoComMesmoNome, telefoneValido } from './util'
 
 export const AVISO_ADMIN = 'Apenas administradores podem ver/fazer isso'
 
@@ -49,7 +49,8 @@ interface Store {
   cancelar: (id: string) => Promise<void>
   editar: (id: string, mudancas: Partial<Lancamento>, descricao: string) => Promise<void>
   /** Marca o "A prazo" como pago hoje, pela forma recebida (entra no caixa do dia) */
-  confirmarPagamento: (id: string, forma: Forma) => Promise<void>
+  /** `dia` (AAAA-MM-DD): quando o cliente pagou — o valor entra no caixa desse dia */
+  confirmarPagamento: (id: string, forma: Forma, dia: string) => Promise<void>
   movimentarEstoque: (produtoId: string, tipo: TipoMov, quantidade: number) => Promise<void>
   novoProduto: (nome: string, marca: string, custo: number, preco: number, quantidade: number) => Promise<void>
   /** Muda nome, marca e preços; `delta` ≠ 0 também corrige a quantidade (fica no histórico como correção) */
@@ -177,19 +178,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const confirmarPagamento = async (id: string, forma: Forma) => {
+  const confirmarPagamento = async (id: string, forma: Forma, dia: string) => {
     if (!isAdmin) return avisar(AVISO_ADMIN, 'erro')
     const l = lancamentos.find((x) => x.id === id)
     if (!l || l.situacao === 'cancelado') return
-    const pagoEm = new Date().toISOString()
+    // Hoje: com a hora de agora; outro dia: meio-dia daquele dia (só a data importa)
+    const [a, m, d] = dia.split('-').map(Number)
+    const pagoEm = (dia === chaveDia(new Date()) ? new Date() : new Date(a, m - 1, d, 12)).toISOString()
     const pagamentos = l.pagamentos.map((p) => (p.forma === 'A prazo' && !p.pagoEm ? { ...p, pagoEm, recebidoCom: forma, recebidoPor: usuario!.id } : p))
     const prazo = l.pagamentos.find((p) => p.forma === 'A prazo')
     const b = writeBatch(db)
     b.update(doc(db, 'lancamentos', id), { pagamentos })
-    registrar(b, id, `Pagamento a prazo confirmado: ${dinheiro(prazo?.valor ?? 0)} recebido em ${forma}`)
+    registrar(b, id, `Pagamento a prazo confirmado: ${dinheiro(prazo?.valor ?? 0)} recebido em ${forma} no dia ${dataDia(dia)}`)
     try {
       await b.commit()
-      avisar(`Pagamento de ${codigo(l)} confirmado — entrou no caixa de hoje`)
+      avisar(`Pagamento de ${codigo(l)} confirmado — entrou no caixa de ${dia === chaveDia(new Date()) ? 'hoje' : dataDia(dia)}`)
     } catch (e) {
       falhou(e)
     }

@@ -192,6 +192,15 @@ export const maosDeObra = (l: Lancamento): MaoDeObra[] =>
 /** Quem instalou (sem repetir) */
 export const instaladoresDe = (l: Lancamento) => [...new Set(maosDeObra(l).map((m) => m.instaladorId).filter(Boolean))]
 
+/**
+ * Quando a comissão do serviço passa a valer: na data do serviço; com "A prazo", só depois de
+ * confirmado o pagamento, na data em que o cliente pagou. `undefined` = ainda não vale (não pago).
+ */
+export const dataComissao = (l: Lancamento) => {
+  const prazo = pagamentoPrazo(l)
+  return prazo ? prazo.pagoEm : l.criadoEm
+}
+
 /** Comissão do serviço; com `instaladorId`, só a parte dessa pessoa */
 export const comissao = (l: Lancamento, instaladorId?: string) =>
   maosDeObra(l).filter((m) => !instaladorId || m.instaladorId === instaladorId).reduce((s, m) => s + (m.valor * m.comissaoPct) / 100, 0)

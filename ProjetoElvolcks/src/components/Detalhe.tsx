@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { codigo, useStore } from '../store'
 import { FORMAS_CAIXA, type Forma, type Item, type Lancamento, type MaoDeObra, type Pagamento } from '../types'
 import { baixarPdf } from '../pdf'
-import { dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, LOJA, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
+import { chaveDia, dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, LOJA, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
 import { EditorMaosDeObra, EditorPecas, erroMaosDeObra, NovoLancamento } from './NovoLancamento'
 import { Botao, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_TEXTO, Modal, SeloSituacao } from './ui'
 
@@ -12,6 +12,7 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
   const l = lancamentos.find((x) => x.id === id)
   const [modo, setModo] = useState<'ver' | 'editar' | 'cancelar' | 'converter' | 'receber'>('ver')
   const [recebidoCom, setRecebidoCom] = useState<Forma>('PIX')
+  const [pagoNoDia, setPagoNoDia] = useState(() => chaveDia(new Date()))
   const [ed, setEd] = useState(() => ({ cliente: l?.cliente ?? '', telefone: l?.telefone ?? '', veiculo: l?.veiculo ?? '', placa: l?.placa ?? '', km: l?.km ?? 0, descricao: l?.descricao ?? '', desconto: l?.desconto ?? 0, nfEmitida: l?.nfEmitida ?? false, nfNumero: l?.nfNumero ?? '' }))
   const [itensEd, setItensEd] = useState<Item[]>(() => l?.itens.map((i) => ({ ...i })) ?? [])
   const [maosEd, setMaosEd] = useState<MaoDeObra[]>(() => (l ? maosParaEditar(l) : []))
@@ -186,12 +187,12 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
                     <Info rotulo={l.tipo === 'servico' ? 'Serviço realizado em' : 'Venda feita em'} valor={dataCurta(l.criadoEm)} />
                     <Info rotulo="Pagamento combinado para" valor={prazo.vencimento ? dataDia(prazo.vencimento) : '—'} destaque={atrasado} />
                     <Info rotulo="Valor a prazo" valor={dinheiro(prazo.valor)} />
-                    {prazo.pagoEm && <Info rotulo="Pago em" valor={`${dataHora(prazo.pagoEm)} · ${prazo.recebidoCom ?? ''}`} />}
+                    {prazo.pagoEm && <Info rotulo="Pago em" valor={`${dataCurta(prazo.pagoEm)} · ${prazo.recebidoCom ?? ''}`} />}
                     {prazo.recebidoPor && <Info rotulo="Confirmado por" valor={colaborador(prazo.recebidoPor)?.nome ?? '—'} />}
                   </dl>
                 </div>
                 {pendente && modo === 'ver' && (
-                  <Botao className="bg-emerald-700 hover:bg-emerald-800" onClick={restrito(() => setModo('receber'))}>{!isAdmin && <Cadeado />} Confirmar pagamento</Botao>
+                  <Botao className="bg-emerald-700 hover:bg-emerald-800" onClick={restrito(() => { setPagoNoDia(chaveDia(new Date())); setModo('receber') })}>{!isAdmin && <Cadeado />} Confirmar pagamento</Botao>
                 )}
               </div>
               {modo === 'receber' && (
@@ -201,9 +202,16 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
                       {FORMAS_CAIXA.map((f) => <option key={f}>{f}</option>)}
                     </select>
                   </Campo>
+                  <Campo rotulo="Dia em que o cliente pagou">
+                    <input type="date" className={inputCls} min={chaveDia(l.criadoEm)} max={chaveDia(new Date())} value={pagoNoDia} onChange={(e) => setPagoNoDia(e.target.value)} />
+                  </Campo>
                   <Botao variante="secundario" onClick={() => setModo('ver')}>Voltar</Botao>
-                  <Botao className="bg-emerald-700 hover:bg-emerald-800" onClick={() => { confirmarPagamento(l.id, recebidoCom); setModo('ver') }}>
-                    Confirmar {dinheiro(prazo.valor)} recebido hoje
+                  <Botao
+                    className="bg-emerald-700 hover:bg-emerald-800"
+                    disabled={!pagoNoDia || pagoNoDia > chaveDia(new Date()) || pagoNoDia < chaveDia(l.criadoEm)}
+                    onClick={() => { confirmarPagamento(l.id, recebidoCom, pagoNoDia); setModo('ver') }}
+                  >
+                    Confirmar {dinheiro(prazo.valor)} recebido {pagoNoDia === chaveDia(new Date()) ? 'hoje' : `em ${dataDia(pagoNoDia)}`}
                   </Botao>
                 </div>
               )}
@@ -341,7 +349,7 @@ function ItensTabela({ l }: { l: Lancamento }) {
             <Rodape key={k} rotulo={`Mão de obra (${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'})`} valor={dinheiro(m.valor)} />
           ))}
           {l.tipo === 'servico' && maosDeObra(l).filter((m) => m.valor > 0).map((m, k) => (
-            <Rodape key={`c${k}`} rotulo={`Comissão de ${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'} (${m.comissaoPct}%)`} valor={dinheiro((m.valor * m.comissaoPct) / 100)} fraco />
+            <Rodape key={`c${k}`} rotulo={`Comissão de ${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'} (${m.comissaoPct}%)${pagamentoPendente(l) ? ' — conta quando o pagamento for confirmado' : ''}`} valor={dinheiro((m.valor * m.comissaoPct) / 100)} fraco />
           ))}
           {l.desconto > 0 && <Rodape rotulo="Desconto" valor={`− ${dinheiro(l.desconto)}`} />}
           <tr>
