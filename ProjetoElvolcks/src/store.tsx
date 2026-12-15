@@ -370,6 +370,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!telefoneValido(telefone)) return 'Informe o telefone com DDD, ex.: (66) 99956-0726.'
     const mesmo = clientes.find((c) => c.id !== id && c.telefone === telefone)
     if (mesmo) return `Esse telefone já está cadastrado para ${mesmo.nome}.`
+    const telefone2 = formatarTelefone(d.telefone2 ?? '')
+    if (telefone2 && !telefoneValido(telefone2)) return 'Confira o telefone 2 (com DDD) ou deixe em branco.'
+    if (telefone2 && telefone2 === telefone) return 'O telefone 2 é igual ao telefone 1.'
     const cpfCnpj = formatarCpfCnpj(d.cpfCnpj ?? '')
     const cep = formatarCep(d.cep ?? '')
     const endereco = (d.endereco ?? '').trim()
@@ -379,7 +382,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (mesmoDoc) return `Esse CPF/CNPJ já está cadastrado para ${mesmoDoc.nome}.`
     if (cep && cep.length !== 9) return 'CEP incompleto, ex.: 78000-000.'
     if (email && !emailValido(email)) return 'E-mail inválido.'
-    const opcionais = { cpfCnpj, cep, endereco, email }
+    const opcionais = { telefone2, cpfCnpj, cep, endereco, email }
     try {
       if (id === null) {
         const preenchidos = Object.fromEntries(Object.entries(opcionais).filter(([, v]) => v))

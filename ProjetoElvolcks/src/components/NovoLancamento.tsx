@@ -3,7 +3,7 @@ import { mensagemErro } from '../firebase'
 import { codigo, useStore } from '../store'
 import { FORMAS, type Forma, type Item, type Lancamento, type MaoDeObra, type TipoLanc } from '../types'
 import { buscarProdutos, chaveDia, dinheiro, formatarTelefone, NOME_TIPO, normalizar, qtd, telefoneValido, totalLanc } from '../util'
-import { Botao, Campo, InputDinheiro, inputCls, MAX_DESCRICAO, MAX_TEXTO, Modal } from './ui'
+import { Botao, Campo, InputDinheiro, inputCls, MAX_DESCRICAO, MAX_NOME_CLIENTE, MAX_TEXTO, Modal } from './ui'
 
 const LIMITE_PARCELAS = 12 // limite ainda a definir com o dono
 
@@ -148,7 +148,7 @@ function Formulario({ tipo, origem, aoFechar }: { tipo: TipoLanc; origem?: Lanca
             <input
               className={inputCls}
               required
-              maxLength={MAX_TEXTO}
+              maxLength={MAX_NOME_CLIENTE}
               autoComplete="off"
               value={cliente}
               onChange={(e) => { setCliente(e.target.value); setErro('') }}

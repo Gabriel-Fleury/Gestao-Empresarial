@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Botao, Campo, inputCls, MAX_TEXTO, Modal, Painel, Titulo, Vazio } from '../components/ui'
+import { Botao, Campo, inputCls, MAX_NOME_CLIENTE, MAX_TEXTO, Modal, Painel, Titulo, Vazio } from '../components/ui'
 import { useStore } from '../store'
 import type { Cliente } from '../types'
 import { dataCurta, formatarCep, formatarCpfCnpj, formatarTelefone, normalizar } from '../util'
@@ -12,12 +12,12 @@ export function Clientes() {
   const b = normalizar(busca)
   const digitos = busca.replace(/\D/g, '')
   const lista = clientes
-    .filter((c) => !b || normalizar(c.nome).includes(b) || (digitos && (c.telefone.replace(/\D/g, '').includes(digitos) || c.cpfCnpj?.replace(/\D/g, '').includes(digitos))))
+    .filter((c) => !b || normalizar(c.nome).includes(b) || (digitos && (c.telefone.replace(/\D/g, '').includes(digitos) || c.telefone2?.replace(/\D/g, '').includes(digitos) || c.cpfCnpj?.replace(/\D/g, '').includes(digitos))))
     .sort((x, y) => x.nome.localeCompare(y.nome))
 
   // Lançamentos do cliente: pelo telefone, ou pelo nome quando o lançamento não tem telefone
   const doCliente = (c: Cliente) =>
-    lancamentos.filter((l) => (l.telefone ? l.telefone === c.telefone : normalizar(l.cliente) === normalizar(c.nome)))
+    lancamentos.filter((l) => (l.telefone ? l.telefone === c.telefone || l.telefone === c.telefone2 : normalizar(l.cliente) === normalizar(c.nome)))
 
   return (
     <>
@@ -40,7 +40,7 @@ export function Clientes() {
                       <div className="font-medium">{c.nome}</div>
                       {(c.cpfCnpj || c.email) && <div className="text-xs text-slate-500">{[c.cpfCnpj, c.email].filter(Boolean).join(' · ')}</div>}
                     </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{c.telefone}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{c.telefone}{c.telefone2 && <div className="text-xs text-slate-500">{c.telefone2}</div>}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{ls.length}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">{ls[0] ? dataCurta(ls[0].criadoEm) : '—'}</td>
                     <td className="px-4 py-2 text-right">
@@ -66,6 +66,7 @@ function FormCliente({ cliente, aoFechar }: { cliente?: Cliente; aoFechar: () =>
   const { salvarCliente } = useStore()
   const [nome, setNome] = useState(cliente?.nome ?? '')
   const [telefone, setTelefone] = useState(cliente?.telefone ?? '')
+  const [telefone2, setTelefone2] = useState(cliente?.telefone2 ?? '')
   const [cpfCnpj, setCpfCnpj] = useState(cliente?.cpfCnpj ?? '')
   const [cep, setCep] = useState(cliente?.cep ?? '')
   const [endereco, setEndereco] = useState(cliente?.endereco ?? '')
@@ -91,7 +92,7 @@ function FormCliente({ cliente, aoFechar }: { cliente?: Cliente; aoFechar: () =>
 
   const salvar = async () => {
     setSalvando(true)
-    const e = await salvarCliente(cliente?.id ?? null, { nome, telefone, cpfCnpj, cep, endereco, email })
+    const e = await salvarCliente(cliente?.id ?? null, { nome, telefone, telefone2, cpfCnpj, cep, endereco, email })
     setSalvando(false)
     if (e) return setErro(e)
     aoFechar()
@@ -100,10 +101,13 @@ function FormCliente({ cliente, aoFechar }: { cliente?: Cliente; aoFechar: () =>
     <Modal aberto aoFechar={aoFechar} titulo={cliente ? 'Editar cliente' : 'Novo cliente'} largura="max-w-md">
       <div className="space-y-3">
         <Campo rotulo="Nome *">
-          <input autoFocus className={inputCls} maxLength={MAX_TEXTO} value={nome} onChange={(e) => { setNome(e.target.value); setErro('') }} placeholder="Nome do cliente" />
+          <input autoFocus className={inputCls} maxLength={MAX_NOME_CLIENTE} value={nome} onChange={(e) => { setNome(e.target.value); setErro('') }} placeholder="Nome do cliente" />
         </Campo>
         <Campo rotulo="Telefone *">
           <input type="tel" inputMode="numeric" className={inputCls} value={telefone} onChange={(e) => { setTelefone(formatarTelefone(e.target.value)); setErro('') }} placeholder="(66) 99999-9999" />
+        </Campo>
+        <Campo rotulo="Telefone 2">
+          <input type="tel" inputMode="numeric" className={inputCls} value={telefone2} onChange={(e) => { setTelefone2(formatarTelefone(e.target.value)); setErro('') }} placeholder="Opcional" />
         </Campo>
         <Campo rotulo="CPF/CNPJ">
           <input inputMode="numeric" className={inputCls} value={cpfCnpj} onChange={(e) => { setCpfCnpj(formatarCpfCnpj(e.target.value)); setErro('') }} placeholder="000.000.000-00" />

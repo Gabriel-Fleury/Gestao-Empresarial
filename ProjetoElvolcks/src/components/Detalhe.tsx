@@ -5,7 +5,7 @@ import { FORMAS_CAIXA, type Forma, type Item, type Lancamento, type MaoDeObra, t
 import { baixarPdf } from '../pdf'
 import { chaveDia, dataCurta, dataDia, dataHora, dinheiro, formatarTelefone, instaladoresDe, LOJA, maosDeObra, NOME_TIPO, orcamentoVencido, pagamentoAtrasado, pagamentoPendente, pagamentoPrazo, qtd, subtotalPecas, telefoneValido, totalLanc, validadeOrcamento } from '../util'
 import { EditorMaosDeObra, EditorPecas, erroMaosDeObra, NovoLancamento } from './NovoLancamento'
-import { Botao, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_TEXTO, Modal, SeloSituacao } from './ui'
+import { Botao, Cadeado, Campo, InputDinheiro, inputCls, Logo, MAX_DESCRICAO, MAX_NOME_CLIENTE, MAX_TEXTO, Modal, SeloSituacao } from './ui'
 
 export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) {
   const { lancamentos, alteracoes, colaborador, produto, isAdmin, avisoAdmin, cancelar, editar, confirmarPagamento, avisar } = useStore()
@@ -111,7 +111,7 @@ export function Detalhe({ id, aoFechar }: { id: string; aoFechar: () => void }) 
         <div className="space-y-4 text-sm">
           {modo === 'editar' ? (
             <div className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50/40 p-3 sm:grid-cols-2">
-              <Campo rotulo="Cliente"><input className={inputCls} maxLength={MAX_TEXTO} value={ed.cliente} onChange={(e) => { setEd({ ...ed, cliente: e.target.value }); setErroEd('') }} /></Campo>
+              <Campo rotulo="Cliente"><input className={inputCls} maxLength={MAX_NOME_CLIENTE} value={ed.cliente} onChange={(e) => { setEd({ ...ed, cliente: e.target.value }); setErroEd('') }} /></Campo>
               <Campo rotulo="Telefone"><input type="tel" inputMode="numeric" className={inputCls} value={ed.telefone} onChange={(e) => setEd({ ...ed, telefone: formatarTelefone(e.target.value) })} placeholder="(66) 99999-9999" /></Campo>
               <Campo rotulo="Veículo"><input className={inputCls} maxLength={MAX_TEXTO} value={ed.veiculo} onChange={(e) => setEd({ ...ed, veiculo: e.target.value })} /></Campo>
               {l.tipo !== 'venda' && <Campo rotulo="Placa"><input className={`${inputCls} uppercase`} maxLength={8} value={ed.placa} onChange={(e) => setEd({ ...ed, placa: e.target.value.toUpperCase() })} /></Campo>}

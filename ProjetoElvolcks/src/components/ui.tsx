@@ -133,8 +133,10 @@ export function Campo({ rotulo, children, className = '' }: { rotulo: string; ch
 export const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
 
-/** Limite de caracteres para nome do cliente e veículo. */
+/** Limite de caracteres para veículo e textos curtos. */
 export const MAX_TEXTO = 30
+/** Limite do nome do cliente (cadastro e lançamentos). */
+export const MAX_NOME_CLIENTE = 36
 /** Limite da descrição do serviço. */
 export const MAX_DESCRICAO = 300
 
