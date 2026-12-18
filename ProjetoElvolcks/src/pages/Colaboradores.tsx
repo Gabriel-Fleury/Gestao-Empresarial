@@ -4,7 +4,7 @@ import { useStore, type DadosPessoa } from '../store'
 import { HistoricoColaborador } from './HistoricoColaborador'
 import type { Colaborador, Funcao } from '../types'
 import { SeletorPeriodo } from '../components/SeletorPeriodo'
-import { chaveMes, comissao, dataComissao, dinheiro, instaladoresDe, noPeriodo, pagamentoPendente, totalLanc } from '../util'
+import { chaveMes, comissao, dinheiro, instaladoresDe, noPeriodo, totalLanc } from '../util'
 
 const NOME_FUNCAO = { vende: 'Vende', instala: 'Instala', admin: 'Administrador' }
 
@@ -36,12 +36,8 @@ export function Colaboradores() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {colaboradores.map((c) => {
           const servicos = doMes.filter((l) => l.tipo === 'servico' && instaladoresDe(l).includes(c.id))
-          // Serviço a prazo só entra na comissão quando o pagamento é confirmado, no período em que o cliente pagou
-          const comissaoPeriodo = lancamentos
-            .filter((l) => l.situacao !== 'cancelado' && l.tipo === 'servico' && instaladoresDe(l).includes(c.id))
-            .filter((l) => { const d = dataComissao(l); return !!d && noPeriodo(d, periodo) })
-            .reduce((s, l) => s + comissao(l, c.id), 0)
-          const comissaoAguardando = servicos.filter(pagamentoPendente).reduce((s, l) => s + comissao(l, c.id), 0)
+          // Comissão pelos serviços lançados no período (a prazo conta no dia do lançamento)
+          const comissaoPeriodo = servicos.reduce((s, l) => s + comissao(l, c.id), 0)
           const vendas = doMes.filter((l) => l.tipo === 'venda' && l.criadoPor === c.id)
           const instala = c.funcoes.includes('instala')
           const vende = c.funcoes.includes('vende')
@@ -65,7 +61,7 @@ export function Colaboradores() {
               </div>
               <dl className="grid grid-cols-3 divide-x divide-slate-100 text-center">
                 <Numero rotulo="Serviços" valor={instala ? String(servicos.length) : '—'} />
-                <Numero rotulo="Comissão" valor={instala ? dinheiro(comissaoPeriodo) : '—'} dinheiro={instala} sub={instala && comissaoAguardando > 0 ? `+ ${dinheiro(comissaoAguardando)} aguardando pagamento` : undefined} />
+                <Numero rotulo="Comissão" valor={instala ? dinheiro(comissaoPeriodo) : '—'} dinheiro={instala} />
                 <Numero rotulo="Vendas" valor={vende ? dinheiro(vendas.reduce((s, l) => s + totalLanc(l), 0)) : '—'} dinheiro={vende} sub={vende ? `${vendas.length} ${vendas.length === 1 ? "venda" : "vendas"}` : undefined} />
               </dl>
               </button>

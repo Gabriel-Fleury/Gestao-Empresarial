@@ -349,7 +349,7 @@ function ItensTabela({ l }: { l: Lancamento }) {
             <Rodape key={k} rotulo={`Mão de obra (${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'})`} valor={dinheiro(m.valor)} />
           ))}
           {l.tipo === 'servico' && maosDeObra(l).filter((m) => m.valor > 0).map((m, k) => (
-            <Rodape key={`c${k}`} rotulo={`Comissão de ${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'} (${m.comissaoPct}%)${pagamentoPendente(l) ? ' — conta quando o pagamento for confirmado' : ''}`} valor={dinheiro((m.valor * m.comissaoPct) / 100)} fraco />
+            <Rodape key={`c${k}`} rotulo={`Comissão de ${colaborador(m.instaladorId)?.nome.split(' ')[0] ?? '—'} (${m.comissaoPct}%)`} valor={dinheiro((m.valor * m.comissaoPct) / 100)} fraco />
           ))}
           {l.desconto > 0 && <Rodape rotulo="Desconto" valor={`− ${dinheiro(l.desconto)}`} />}
           <tr>
